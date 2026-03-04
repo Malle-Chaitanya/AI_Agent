@@ -11,14 +11,22 @@ except ImportError:
 
 
 def _normalize_app(raw: Dict[str, Any]) -> Dict[str, Any]:
-    """Map CloudFuze API item to agent shape: appId, name, riskScore, riskLabel."""
+    """Map CloudFuze API item to agent shape: appId, name, riskScore, riskLabel, scopes (if present)."""
     name = raw.get("displayName") or raw.get("description") or raw.get("appId") or "?"
+    app_id = raw.get("applicationId") or raw.get("appId") or raw.get("id", "")
     risk_label = raw.get("riskLabel") or raw.get("riskLevel")
+    scopes = raw.get("scopes") or raw.get("oauthScopes") or raw.get("permissions")
+    if not isinstance(scopes, list):
+        scopes = list(scopes) if scopes else []
     return {
-        "appId": raw.get("appId") or raw.get("id", ""),
+        "appId": app_id,
+        "applicationId": app_id,
         "name": name,
         "riskScore": raw.get("riskScore"),
         "riskLabel": risk_label if risk_label is not None else "—",
+        "scopes": scopes,
+        "adminCloudId": raw.get("adminCloudId", ""),
+        "vendor": raw.get("vendor", ""),
     }
 
 

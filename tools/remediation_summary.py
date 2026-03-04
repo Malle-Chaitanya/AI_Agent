@@ -1,29 +1,25 @@
-"""Produce final governance report after remediation."""
-from typing import Any, Dict
+"""
+Format remediation summary after revoke for the agent to display.
+"""
+from typing import List
 
 
-def remediation_summary(state: Dict[str, Any]) -> Dict[str, Any]:
+def remediation_summary(
+    removed_apps: List[str],
+    execution_time_seconds: float,
+    high_removed: int = None,
+    medium_removed: int = None,
+) -> str:
     """
-    Build final governance report: user, app, risk score, actions taken.
+    Build a short summary string for the admin.
     """
-    user = state.get("user", "")
-    application = state.get("application", "")
-    risk_score = state.get("risk_score", 0)
-    risk_level = state.get("risk_level", "")
-    actions_taken = state.get("actions_taken") or []
-
+    n = len(removed_apps)
     lines = [
-        "Governance Report",
-        f"User: {user}",
-        f"App: {application}",
-        f"Risk Score: {risk_score}",
-        f"Risk Level: {risk_level}",
-        "Actions taken:",
+        f"{n} application(s) revoked.",
+        f"Execution time: {execution_time_seconds} seconds.",
     ]
-    for a in actions_taken:
-        lines.append(f"  - {a}")
-    lines.append("Risk reduced: HIGH -> LOW")
-
-    summary = "\n".join(lines)
-    print(summary)
-    return {"remediation_summary": summary}
+    if high_removed is not None and high_removed > 0:
+        lines.append(f"High/critical risk exposure reduced ({high_removed} app(s)).")
+    if medium_removed is not None and medium_removed > 0:
+        lines.append(f"Medium risk: {medium_removed} app(s) revoked.")
+    return "\n".join(lines)

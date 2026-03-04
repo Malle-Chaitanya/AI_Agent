@@ -1,12 +1,4 @@
-langchain
 requests
-wikipedia
-langchain-community
-langchain-openai
-langchain-anthropic
-langgraph
 python-dotenv
-pydantic
-duckduckgo-search
 fastapi
-uvicorn
+uvicorn[standard]

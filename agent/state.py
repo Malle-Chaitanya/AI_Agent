@@ -1,37 +1,45 @@
-"""Governance agent state. All nodes read/update this state."""
-from typing import List, Optional
+"""
+Agent state: last fetched apps, last risk-analyzed apps, last plan.
+Used by command_router to support "remove high risk", "execute plan", etc.
+"""
+from typing import Any, Dict, List
 
-from typing_extensions import TypedDict
+# Module-level state (single session)
+last_apps: List[Dict[str, Any]] = []
+last_risk_apps: List[Dict[str, Any]] = []
+last_plan: Dict[str, Any] = None
 
 
-class GovernanceState(TypedDict, total=False):
-    """State for the SaaS Governance Agent. total=False so fields can be omitted on input."""
+def set_last_apps(apps: List[Dict[str, Any]]) -> None:
+    global last_apps
+    last_apps = list(apps)
 
-    # Input / context
-    user: str
-    application: str
-    publisher: str
-    scopes: List[str]
 
-    # Sharing context
-    external_shares: int
-    public_links: int
+def set_last_risk_apps(apps: List[Dict[str, Any]]) -> None:
+    global last_risk_apps
+    last_risk_apps = list(apps)
 
-    # From risk_analysis (policy-driven)
-    risk_score: int
-    risk_level: str
-    recommendation: str
 
-    # From risk_reasoning (LLM)
-    reasoning: str
+def set_last_plan(plan: Dict[str, Any]) -> None:
+    global last_plan
+    last_plan = plan
 
-    # Admin approval flow
-    admin_notified: bool
-    admin_approved: Optional[bool]
-    approval_context: str
 
-    # Actions taken (from remove_apps / remove_shares)
-    actions_taken: List[str]
+def get_last_apps() -> List[Dict[str, Any]]:
+    return last_apps
 
-    # Final report
-    remediation_summary: str
+
+def get_last_risk_apps() -> List[Dict[str, Any]]:
+    return last_risk_apps
+
+
+def get_last_plan() -> Dict[str, Any]:
+    return last_plan
+
+
+def clear_after_revoke() -> None:
+    """Clear in-memory apps after revoke so next 'remove' requires a fresh fetch."""
+    global last_apps, last_risk_apps, last_plan
+    last_apps = []
+    last_risk_apps = []
+    last_plan = None
