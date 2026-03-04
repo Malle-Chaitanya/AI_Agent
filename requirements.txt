@@ -1,4 +1,5 @@
 langchain
+requests
 wikipedia
 langchain-community
 langchain-openai

@@ -1,7 +1,11 @@
 """
-AI SaaS Governance Agent — two-step demo.
-Step 1: Run until admin notification (one graph.invoke).
-Step 2: Resume after approval (one graph.invoke). No loops, no repeated prompts.
+AI SaaS Governance Agent — conversational shadow IT flow.
+
+Admin can say:
+  "Hey buddy, get me the shadowIT apps detected"  → lists shadow apps with risk score/label
+  "remove access to all those applications"       → bulk revoke + execution time
+
+Original two-step graph demo is still available via run_demo().
 """
 from typing import Optional
 
@@ -11,6 +15,8 @@ load_dotenv()
 
 from agent.graph import graph
 from services.app_discovery import discover_user_apps
+from tools.list_shadow_apps import list_shadow_apps
+from tools.remove_apps import remove_shadow_apps
 
 
 def _org_risk_score(risk_score: int) -> int:
@@ -38,6 +44,75 @@ def _print_dashboard(initial_state: dict, high_risk_count: Optional[int] = None)
         print("High risk apps: (pending scan)")
     print(f"External shares: {ext}, Public links: {pub}")
     print()
+
+
+# Estimated seconds per app when calling revoke (for pre-execution message)
+SECONDS_PER_APP_ESTIMATE = 2
+
+
+def run_agent():
+    """
+    Conversational agent: admin prompts to list shadow IT apps or to revoke access for all.
+    Uses simple keyword matching; replace with LLM tool selection for production.
+    """
+    detected_apps: list = []
+
+    print("Shadow IT Agent ready. Commands: ask for shadow apps, then 'remove all' or 'remove access to all'. Ask 'how long' for time estimate. Type 'exit' to quit.\n", flush=True)
+
+    while True:
+        try:
+            prompt = input("Admin > ").strip()
+        except (EOFError, KeyboardInterrupt):
+            print("\nExiting.")
+            break
+
+        if not prompt:
+            continue
+
+        pl = prompt.lower()
+
+        # "get me shadowIT apps" / "shadow apps" / "list shadow it" etc.
+        if "shadow" in pl and "app" in pl:
+            detected_apps = list_shadow_apps()
+            print("\nShadow IT Apps Detected:\n", flush=True)
+            if not detected_apps:
+                print("  (none)\n", flush=True)
+            else:
+                for app in detected_apps:
+                    name = app.get("name", app.get("appId", "?"))
+                    score = app.get("riskScore") if app.get("riskScore") is not None else "—"
+                    label = app.get("riskLabel") or "—"
+                    print(f"  • {name}  |  RiskScore: {score}  |  Risk: {label}", flush=True)
+                print(flush=True)
+
+        # "how long" / "how much time" / "time it takes" — show estimate if we have apps
+        elif any(x in pl for x in ("how much time", "how long", "time it take", "how long will it take")):
+            if not detected_apps:
+                print("List shadow IT apps first (e.g. 'show me the shadow apps'), then ask to remove access. I'll show estimated and actual time when revoking.\n", flush=True)
+            else:
+                est = len(detected_apps) * SECONDS_PER_APP_ESTIMATE
+                print(f"Revoking access for the {len(detected_apps)} app(s) currently in memory would take approximately {est} seconds (~{SECONDS_PER_APP_ESTIMATE} sec per app). Say 'remove access to all' or 'remove all' to run it.\n", flush=True)
+
+        # "remove access to all" / "remove all" / "revoke all" etc.
+        elif "remove access" in pl or ("remove" in pl and "all" in pl) or ("revoke" in pl and "all" in pl):
+            if not detected_apps:
+                print("No apps in memory. Ask for shadow IT apps first (e.g. 'show me the shadow apps').\n", flush=True)
+                continue
+            estimated_sec = len(detected_apps) * SECONDS_PER_APP_ESTIMATE
+            print(f"\nRevoking access for {len(detected_apps)} app(s). Estimated time: ~{estimated_sec} seconds.\n", flush=True)
+            result = remove_shadow_apps(detected_apps)
+            print("\nRemoved apps:", flush=True)
+            for name in result["removed_apps"]:
+                print(f"  - {name}", flush=True)
+            print(f"\nExecution time: {result['execution_time_seconds']} seconds\n", flush=True)
+            detected_apps = []  # clear so next "remove" doesn't repeat without a fresh list
+
+        elif pl in ("exit", "quit", "bye"):
+            print("Bye.", flush=True)
+            break
+
+        else:
+            print("I can list shadow IT apps (e.g. 'show me the shadow apps'), remove all ('remove all'), or tell you how long revoke takes ('how long'). Type 'exit' to quit.\n", flush=True)
 
 
 def run_demo():
@@ -83,4 +158,4 @@ def run_demo():
 
 
 if __name__ == "__main__":
-    run_demo()
+    run_agent()
